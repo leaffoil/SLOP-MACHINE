@@ -93,7 +93,6 @@ The current configuration is intentionally experimental and is not balanced for 
 ### Betting Rules
 
 - Minimum bet: 10 coins.
-- Maximum bet: 100 coins.
 - Configurable betting increments.
 - Wagers are deducted when a spin begins.
 - Winning payouts are credited after the spin completes.
