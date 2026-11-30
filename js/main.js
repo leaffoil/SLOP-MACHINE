@@ -661,10 +661,19 @@ if (typeof window !== 'undefined') {
   const luckSlider = document.getElementById('luck-slider');
   const luckValueDisplay = document.getElementById('luck-value-display');
   const luckStatus = document.getElementById('luck-status');
+  const luckActiveIndicator = document.getElementById('luck-active-indicator');
   const moneyInput = document.getElementById('money-input');
   const addMoneyBtn = document.getElementById('add-money-btn');
   const resetTestingBtn = document.getElementById('reset-testing-btn');
   const reopenBtn = document.getElementById('testing-panel-reopen');
+
+  // Show/hide the "modification active" indicator.
+  // Called by setLuck() in game-logic.js whenever luck changes.
+  window.updateLuckIndicator = function(value) {
+    if (luckActiveIndicator) {
+      luckActiveIndicator.style.display = value > 0 ? 'block' : 'none';
+    }
+  };
 
   // Luck slider controls
   if (luckSlider) {
@@ -685,15 +694,9 @@ if (typeof window !== 'undefined') {
       luckValueDisplay.textContent = `${value}%`;
     }
     if (luckStatus) {
-      if (value === 50) {
-        luckStatus.textContent = 'Normal odds';
-      } else {
-        luckStatus.textContent = 'Modified odds';
-      }
+      luckStatus.textContent = value > 0 ? `Increased Luck (+${value}%)` : 'Original Odds';
     }
-    if (typeof window !== 'undefined' && window.updateLuckIndicator) {
-      window.updateLuckIndicator(value);
-    }
+    window.updateLuckIndicator(value);
   }
 
   // Add Money controls
@@ -741,8 +744,9 @@ if (typeof window !== 'undefined') {
   // Reset Testing Settings
   if (resetTestingBtn) {
     resetTestingBtn.addEventListener('click', () => {
-      setLuck(50);
-      updateLuckDisplay(50);
+      setLuck(0);
+      if (luckSlider) luckSlider.value = '0';
+      updateLuckDisplay(0);
       if (moneyInput) moneyInput.value = '';
       showMoneyValidation('');
       playUiClick();
