@@ -1539,6 +1539,8 @@ html, body {
 
 .testing-panel-content {
   padding: 16px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
 }
 
 .testing-panel-section {
@@ -1640,6 +1642,87 @@ html, body {
   font-size: 0.55rem;
   margin-top: 8px;
   display: inline-block;
+}
+
+/* ---- Targeted Lucky Spin ---- */
+.testing-panel-lucky-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.testing-panel-lucky-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 2px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--transition);
+  min-width: 0;
+}
+
+.testing-panel-lucky-option:hover {
+  border-color: var(--text-muted);
+  background: var(--bg-card-alt);
+  color: var(--text-primary);
+}
+
+.testing-panel-lucky-option.selected {
+  border-color: var(--gold);
+  background: rgba(212,175,55,0.12);
+  color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold) inset;
+}
+
+.testing-panel-lucky-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  pointer-events: none;
+}
+
+.testing-panel-lucky-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.testing-panel-lucky-name {
+  font-size: 0.5rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.testing-panel-lucky-target {
+  margin: 8px 0 4px;
+  padding: 6px 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+}
+
+.testing-panel-lucky-target.active {
+  border-style: solid;
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+@media (max-width: 420px) {
+  .testing-panel-lucky-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
 .testing-panel-btn {

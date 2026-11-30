@@ -284,12 +284,12 @@ const SymbolRenderer = {
 // ============================================================
 
 /**
- * Luck value ranging from 0 to 100.
- * 0   = original game behavior. The original weighted-selection path is used
- *       verbatim: identical weights, probabilities, RTP and payouts.
- * 100 = maximum increased luck. High-value symbols and Wilds become more
- *       likely, so winning combinations occur more often. Wins are NEVER
- *       guaranteed and the payout table is never modified.
+ * Luck value ranging from 0 to 1000 (percent).
+ * 0    = original game behavior. The original weighted-selection path is used
+ *        verbatim: identical weights, probabilities, RTP and payouts.
+ * 1000 = maximum increased luck. High-value symbols and Wilds become more
+ *        likely, so winning combinations occur much more often. Wins are
+ *        NEVER guaranteed and the payout table is never modified.
  */
 let luck = 0;
 
@@ -298,21 +298,21 @@ const LUCK_VALUE_BOOST = 2;
 /** Strength of the Wild boost at 100% luck (Wilds enable substitution wins). */
 const LUCK_WILD_BOOST = 5;
 
-/** Current luck value (0-100). */
+/** Current luck value (0-1000). */
 function getLuck() {
   return luck;
 }
 
-/** Set luck (clamped to an integer 0-100). */
+/** Set luck (clamped to an integer 0-1000). */
 function setLuck(value) {
   const n = Math.round(Number(value));
-  luck = Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
+  luck = Number.isFinite(n) ? Math.max(0, Math.min(1000, n)) : 0;
   if (typeof window !== 'undefined' && window.updateLuckIndicator) {
     window.updateLuckIndicator(luck);
   }
 }
 
-/** Luck as a smooth 0..1 modifier strength (0 at original odds). */
+/** Luck as a smooth modifier strength (0 at original odds, 10 at maximum). */
 function getLuckShift() {
   return luck / 100;
 }
@@ -340,6 +340,71 @@ function getLuckAdjustedWeight(symbol, t) {
   const wildBoost = isWildSymbol(symbol) ? LUCK_WILD_BOOST : 0;
   const factor = 1 + t * (LUCK_VALUE_BOOST * favorability + wildBoost);
   return symbol.weight * factor;
+}
+
+// ============================================================
+// TARGETED LUCKY SPIN (testing-only, one-shot forced outcome)
+// ============================================================
+
+/** Symbol id forced on the next spin, or null when inactive. */
+let luckySpinTarget = null;
+
+function notifyLuckySpinUI() {
+  if (typeof window !== 'undefined' && typeof window.updateLuckySpinUI === 'function') {
+    window.updateLuckySpinUI();
+  }
+}
+
+/** Currently selected Lucky Spin target (classic symbol id) or null. */
+function getLuckySpinTarget() {
+  return luckySpinTarget;
+}
+
+/**
+ * Select the symbol to win on the next spin. Accepts only the classic symbol
+ * ids offered by the testing panel. Luck settings are left untouched.
+ */
+function setLuckySpinTarget(symbolId) {
+  const id = String(symbolId || '').toLowerCase();
+  const classicSymbols = Object.values(MACHINE_DEFS.classic.symbols);
+  const symbol = classicSymbols.find(s => s.id === id);
+  if (!symbol) {
+    clearLuckySpinTarget();
+    return null;
+  }
+  luckySpinTarget = id;
+  notifyLuckySpinUI();
+  return luckySpinTarget;
+}
+
+/** Clear the Lucky Spin selection without affecting luck. */
+function clearLuckySpinTarget() {
+  luckySpinTarget = null;
+  notifyLuckySpinUI();
+}
+
+/**
+ * Map a classic panel option onto the active machine. Every theme shares the
+ * same multiplier layout, so matching by multiplier keeps the correct payout
+ * tier; Wild is matched by id. No new payout rules are introduced.
+ */
+function resolveLuckySpinTarget(targetId) {
+  const activeSymbols = getSymbolList();
+  if (!targetId) return null;
+
+  const exact = activeSymbols.find(s => s.id === targetId);
+  if (exact) return exact.id;
+
+  const classicSymbols = Object.values(MACHINE_DEFS.classic.symbols);
+  const wanted = classicSymbols.find(s => s.id === targetId);
+  if (!wanted) return null;
+
+  if (isWildSymbol(wanted)) {
+    const wild = activeSymbols.find(isWildSymbol);
+    return wild ? wild.id : null;
+  }
+  const equivalent = activeSymbols.find(s => s.multiplier === wanted.multiplier);
+  return equivalent ? equivalent.id : null;
 }
 
 // ============================================================
@@ -384,11 +449,28 @@ const OutcomeGenerator = {
   },
 
   /**
+   * Target used by the spin currently in progress (set by generateOutcome,
+   * consumed by SlotMachine.handleSpin once the animation finishes).
+   */
+  luckyTargetInPlay: null,
+
+  /**
    * Generate a complete 3x3 grid outcome (3 reels × 3 visible symbols).
-   * Restored to the original generation process; luck only influences the
-   * individual weighted picks, never the structure or the payout math.
+   * A selected Lucky Spin target takes priority for this spin and reuses the
+   * existing deterministic test-outcome generator; otherwise the original
+   * generation process runs, with luck only influencing the weighted picks.
    */
   generateOutcome() {
+    const target = getLuckySpinTarget();
+    if (target) {
+      const resolved = resolveLuckySpinTarget(target);
+      if (resolved) {
+        this.luckyTargetInPlay = target;
+        return this.generateTestOutcome(resolved);
+      }
+    }
+    this.luckyTargetInPlay = null;
+
     const reels = [];
     for (let reel = 0; reel < 3; reel++) {
       const reelSymbols = [
@@ -1015,6 +1097,14 @@ const SlotMachine = {
     } catch (error) {
       this.handleError(error);
     } finally {
+      // One-shot Lucky Spin: clear the selection now that the spin finished.
+      // Guard against clearing a new selection made while the reels were moving.
+      const usedTarget = OutcomeGenerator.luckyTargetInPlay;
+      if (usedTarget) {
+        if (getLuckySpinTarget() === usedTarget) clearLuckySpinTarget();
+        OutcomeGenerator.luckyTargetInPlay = null;
+      }
+
       this.isSpinning = false;
       this.setSpinButtonState(false);
       
@@ -1368,6 +1458,10 @@ window.getLuck = getLuck;
 window.setLuck = setLuck;
 window.getLuckShift = getLuckShift;
 window.getSymbolFavorability = getSymbolFavorability;
+window.getLuckySpinTarget = getLuckySpinTarget;
+window.setLuckySpinTarget = setLuckySpinTarget;
+window.clearLuckySpinTarget = clearLuckySpinTarget;
+window.resolveLuckySpinTarget = resolveLuckySpinTarget;
 window.getActiveMachineId = getActiveMachineId;
 window.setActiveMachineId = setActiveMachineId;
 window.findSymbolById = findSymbolById;

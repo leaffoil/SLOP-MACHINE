@@ -662,6 +662,9 @@ if (typeof window !== 'undefined') {
   const luckValueDisplay = document.getElementById('luck-value-display');
   const luckStatus = document.getElementById('luck-status');
   const luckActiveIndicator = document.getElementById('luck-active-indicator');
+  const luckyGrid = document.getElementById('lucky-spin-grid');
+  const luckyTargetDisplay = document.getElementById('lucky-spin-target');
+  const luckyClearBtn = document.getElementById('lucky-spin-clear');
   const moneyInput = document.getElementById('money-input');
   const addMoneyBtn = document.getElementById('add-money-btn');
   const resetTestingBtn = document.getElementById('reset-testing-btn');
@@ -689,14 +692,94 @@ if (typeof window !== 'undefined') {
   }
 
   // Luck display update
+  function describeLuck(value) {
+    if (value <= 0) return 'Original Odds';
+    if (value >= 1000) return 'Maximum Luck';
+    if (value >= 750) return 'Very High Luck';
+    if (value >= 500) return 'High Luck';
+    if (value >= 250) return 'Significantly Increased Luck';
+    return 'Increased Luck';
+  }
+
   function updateLuckDisplay(value) {
     if (luckValueDisplay) {
       luckValueDisplay.textContent = `${value}%`;
     }
     if (luckStatus) {
-      luckStatus.textContent = value > 0 ? `Increased Luck (+${value}%)` : 'Original Odds';
+      luckStatus.textContent = describeLuck(value);
     }
     window.updateLuckIndicator(value);
+  }
+
+  // ---- Targeted Lucky Spin ----
+  // Build the selector from the classic symbol definitions so every icon is
+  // the repository's real SVG renderer output.
+  const LUCKY_DISPLAY_NAMES = {
+    cherry: 'Cherry',
+    lemon: 'Lemon',
+    watermelon: 'Watermelon',
+    diamond: 'Diamond',
+    star: 'Star',
+    seven: 'Lucky 7',
+    wild: 'Wild Jackpot'
+  };
+
+  let luckyOptionButtons = [];
+
+  function updateLuckySpinUI() {
+    const target = (typeof window.getLuckySpinTarget === 'function')
+      ? window.getLuckySpinTarget() : null;
+    luckyOptionButtons.forEach(btn => {
+      btn.classList.toggle('selected', Boolean(target) && btn.dataset.symbol === target);
+      btn.setAttribute('aria-pressed', String(Boolean(target) && btn.dataset.symbol === target));
+    });
+    if (luckyTargetDisplay) {
+      const name = target ? (LUCKY_DISPLAY_NAMES[target] || target.toUpperCase()) : 'NONE';
+      luckyTargetDisplay.textContent = `NEXT SPIN: ${name.toUpperCase()}`;
+      luckyTargetDisplay.classList.toggle('active', Boolean(target));
+    }
+  }
+
+  // Called by game-logic.js whenever a target is set or cleared.
+  window.updateLuckySpinUI = updateLuckySpinUI;
+
+  if (luckyGrid && window.SymbolRenderer && window.MACHINE_DEFS) {
+    const classicSymbols = Object.values(window.MACHINE_DEFS.classic.symbols)
+      .filter(s => LUCKY_DISPLAY_NAMES[s.id]);
+
+    classicSymbols.forEach(symbol => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'testing-panel-lucky-option';
+      btn.dataset.symbol = symbol.id;
+      btn.setAttribute('aria-label', LUCKY_DISPLAY_NAMES[symbol.id]);
+      btn.setAttribute('aria-pressed', 'false');
+      btn.innerHTML =
+        `<span class="testing-panel-lucky-icon">${window.SymbolRenderer.render(symbol.id)}</span>` +
+        `<span class="testing-panel-lucky-name">${LUCKY_DISPLAY_NAMES[symbol.id]}</span>`;
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof window.setLuckySpinTarget === 'function') {
+          window.setLuckySpinTarget(symbol.id);
+          playUiClick();
+        }
+      });
+      luckyGrid.appendChild(btn);
+      luckyOptionButtons.push(btn);
+    });
+    updateLuckySpinUI();
+  }
+
+  if (luckyClearBtn) {
+    luckyClearBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof window.clearLuckySpinTarget === 'function') {
+        window.clearLuckySpinTarget();
+        playUiClick();
+      }
+    });
   }
 
   // Add Money controls
@@ -747,6 +830,7 @@ if (typeof window !== 'undefined') {
       setLuck(0);
       if (luckSlider) luckSlider.value = '0';
       updateLuckDisplay(0);
+      if (typeof window.clearLuckySpinTarget === 'function') window.clearLuckySpinTarget();
       if (moneyInput) moneyInput.value = '';
       showMoneyValidation('');
       playUiClick();
