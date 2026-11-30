@@ -6,7 +6,7 @@
  *   - Safe bet deduction (once per spin, no negative balances)
  *   - Safe payout crediting (gross payouts tracked separately from wagers)
  *   - Spin error refunding (once per failed spin, no duplicate refunds)
- *   - Bet clamping (10–100, capped to available funds)
+ *   - Bet clamping (minimum 10, capped only by available funds)
  *   - Session & Statistics UI synchronization
  */
 
@@ -15,8 +15,6 @@
 const Economy = {
   STARTING_BALANCE: 1000,
   MIN_BET: 10,
-  MAX_BET: 100,
-  BET_STEP: 10,
 
   balance: 1000,
   pendingBet: null,
@@ -93,18 +91,19 @@ const Economy = {
   },
 
   /**
-   * Clamp a requested bet to [MIN_BET, MAX_BET] and available balance.
+   * Clamp a requested bet to the minimum and the available balance.
+   * There is no upper limit other than the player's coins: any positive
+   * whole number up to (and including) the full balance is valid.
    * If balance is below MIN_BET, returns MIN_BET (canAfford will be false).
    */
   clampBet(amount) {
-    const numeric = Number.isFinite(amount) ? amount : this.MIN_BET;
-    const inRange = Math.max(this.MIN_BET, Math.min(this.MAX_BET, numeric));
+    const numeric = Number(amount);
+    const wholeBet = Number.isFinite(numeric) ? Math.floor(numeric) : this.MIN_BET;
     if (this.balance < this.MIN_BET) {
       return this.MIN_BET;
     }
-    const maxAffordable = Math.floor(this.balance / this.BET_STEP) * this.BET_STEP;
-    const cappedMax = Math.min(this.MAX_BET, Math.max(this.MIN_BET, maxAffordable));
-    return Math.min(inRange, cappedMax);
+    const affordableMax = Math.max(this.MIN_BET, Math.floor(this.balance));
+    return Math.max(this.MIN_BET, Math.min(wholeBet, affordableMax));
   },
 
   /**
@@ -115,7 +114,7 @@ const Economy = {
     if (this.pendingBet !== null) {
       return false;
     }
-    if (typeof bet !== 'number' || !Number.isFinite(bet) || bet < this.MIN_BET || bet > this.MAX_BET) {
+    if (typeof bet !== 'number' || !Number.isFinite(bet) || !Number.isInteger(bet) || bet < this.MIN_BET) {
       return false;
     }
     if (!this.canAfford(bet)) {

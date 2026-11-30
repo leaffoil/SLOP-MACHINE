@@ -1157,7 +1157,7 @@ const SlotMachine = {
    * Update bet controls state (disabled during spin)
    */
   updateBetControlsState() {
-    const controls = ['bet-up', 'bet-down', 'bet-min', 'bet-max'];
+    const controls = ['bet-up', 'bet-down', 'bet-min'];
     controls.forEach(id => {
       const btn = document.getElementById(id);
       if (btn) {
@@ -1285,29 +1285,36 @@ const SlotMachine = {
   },
   
   /**
-   * Adjust bet by delta
+   * Adjust bet by delta. The only bounds are the minimum bet and the
+   * player's balance; both are enforced by setBet/clampBet.
    */
   adjustBet(delta) {
-    const min = (window.Economy && window.Economy.MIN_BET) || 10;
-    const max = (window.Economy && window.Economy.MAX_BET) || 100;
-    this.setBet(Math.max(min, Math.min(max, this.currentBet + delta)));
+    this.setBet(this.currentBet + delta);
   },
 
   /**
-   * Set bet to specific amount, clamped to the economy's real limits.
+   * Set bet to any positive whole number, limited only by available coins.
    */
   setBet(amount) {
     const min = (window.Economy && window.Economy.MIN_BET) || 10;
-    const max = (window.Economy && window.Economy.MAX_BET) || 100;
-    this.currentBet = Math.max(min, Math.min(max, amount));
+    const numeric = Number(amount);
+    const wholeBet = Number.isFinite(numeric) ? Math.floor(numeric) : min;
+    if (window.Economy) {
+      this.currentBet = window.Economy.clampBet(wholeBet);
+    } else {
+      this.currentBet = Math.max(min, wholeBet);
+    }
     this.updateDisplay();
   },
   
   /**
-   * Update bet display
+   * Update bet display and keep the typed input in sync with game state.
    */
   updateDisplay() {
-    document.getElementById('bet-amount').textContent = this.currentBet;
+    const amount = document.getElementById('bet-amount');
+    if (amount) amount.textContent = this.currentBet;
+    const input = document.getElementById('bet-input');
+    if (input) input.value = String(this.currentBet);
   },
   
   /**

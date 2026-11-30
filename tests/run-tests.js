@@ -817,7 +817,7 @@ function buildBetDOM(document) {
 
   const controls = document.createElement('div');
   controls.className = 'bet-controls';
-  ['bet-min', 'bet-down', 'bet-up', 'bet-max'].forEach(id => {
+  ['bet-min', 'bet-down', 'bet-up'].forEach(id => {
     const btn = document.createElement('button'); btn.id = id;
     btn.className = 'ctrl-btn'; controls.appendChild(btn);
   });
@@ -825,6 +825,8 @@ function buildBetDOM(document) {
   display.className = 'bet-display';
   const amount = document.createElement('span'); amount.id = 'bet-amount';
   display.appendChild(amount); controls.appendChild(display);
+  const betInput = document.createElement('input'); betInput.id = 'bet-input'; betInput.value = '10';
+  controls.appendChild(betInput);
   group.appendChild(controls);
 
   const incControls = document.createElement('div');
@@ -867,21 +869,21 @@ function testBettingControls() {
   eq('Default increment is 10', BetControls.getIncrement(), 10);
   eq('Default increment display shows 10', document.getElementById('increment-current').textContent, 10);
 
-  // MIN / MAX ignore the increment
+  // MIN ignores the increment; there is no MAX limit
   SlotMachine.setBet(55);
   clickBet(world, 'bet-min');
   eq('MIN sets bet to economy minimum', SlotMachine.currentBet, Economy.MIN_BET);
-  clickBet(world, 'bet-max');
-  eq('MAX sets bet to economy maximum', SlotMachine.currentBet, Economy.MAX_BET);
-  eq('Bet display synchronizes after MAX', document.getElementById('bet-amount').textContent, 100);
-  eq('MIN press at minimum is a no-op', SlotMachine.currentBet, 100);
+  SlotMachine.setBet(250);
+  eq('Bet above the old 100 limit is accepted', SlotMachine.currentBet, 250);
+  eq('Bet display synchronizes above 100', document.getElementById('bet-amount').textContent, 250);
+  eq('Bet input synchronizes above 100', document.getElementById('bet-input').value, '250');
 
   // Plus / minus with every preset increment
   [1, 5, 10, 25, 50].forEach(inc => {
     BetControls.setIncrement(inc);
     SlotMachine.setBet(50);
     clickBet(world, 'bet-up');
-    eq('Plus with increment ' + inc, SlotMachine.currentBet, Math.min(100, 50 + inc));
+    eq('Plus with increment ' + inc, SlotMachine.currentBet, 50 + inc);
     SlotMachine.setBet(50);
     clickBet(world, 'bet-down');
     eq('Minus with increment ' + inc, SlotMachine.currentBet, Math.max(10, 50 - inc));
@@ -902,16 +904,13 @@ function testBettingControls() {
   BetControls.setIncrement(10);
   SlotMachine.setBet(95);
   clickBet(world, 'bet-up');
-  eq('Bet 95 + increment 10 clamps to 100', SlotMachine.currentBet, 100);
+  eq('Bet 95 + increment 10 becomes 105', SlotMachine.currentBet, 105);
   SlotMachine.setBet(15);
   clickBet(world, 'bet-down');
   eq('Bet 15 - increment 10 clamps to 10', SlotMachine.currentBet, 10);
   SlotMachine.setBet(10);
   clickBet(world, 'bet-min');
   eq('Bet 10 + MIN stays 10', SlotMachine.currentBet, 10);
-  SlotMachine.setBet(100);
-  clickBet(world, 'bet-max');
-  eq('Bet 100 + MAX stays 100', SlotMachine.currentBet, 100);
 
   // Disabled states at boundaries
   SlotMachine.setBet(10); BetControls.updateUI();
@@ -919,9 +918,8 @@ function testBettingControls() {
   eq('At minimum, minus is disabled', document.getElementById('bet-down').disabled, true);
   eq('At minimum, plus is enabled', document.getElementById('bet-up').disabled, false);
   SlotMachine.setBet(100); BetControls.updateUI();
-  eq('At maximum, MAX is disabled', document.getElementById('bet-max').disabled, true);
-  eq('At maximum, plus is disabled', document.getElementById('bet-up').disabled, true);
-  eq('At maximum, minus is enabled', document.getElementById('bet-down').disabled, false);
+  eq('At 100, plus is still enabled', document.getElementById('bet-up').disabled, false);
+  eq('At 100, minus is enabled', document.getElementById('bet-down').disabled, false);
 
   // Changing increment does not change the bet
   SlotMachine.setBet(60);
@@ -957,7 +955,7 @@ function testBettingControls() {
 
   // No invalid bet values reach the economy
   eq('Bet stays within economy limits after all operations',
-    SlotMachine.currentBet >= Economy.MIN_BET && SlotMachine.currentBet <= Economy.MAX_BET, true);
+    SlotMachine.currentBet >= Economy.MIN_BET && SlotMachine.currentBet <= Economy.getBalance(), true);
 }
 
 function testBettingLocking() {
@@ -1018,6 +1016,69 @@ function testBetDeductionAndFunds() {
   eq('Balance unchanged after rejected spin', Economy.getBalance(), 50);
   eq('clampBet caps to affordable amount', Economy.clampBet(100), 50);
   Economy.balance = 1000;
+}
+
+function testUnlimitedBet() {
+  console.log('\n=== Unlimited bet (no maximum) ===');
+
+  const world = createBetWorld();
+  const { sandbox, document } = world;
+  const { SlotMachine, Economy } = sandbox;
+  Economy.reset();
+
+  function commitBetInput(value) {
+    const input = document.getElementById('bet-input');
+    input.value = String(value);
+    (input._listeners.change || []).forEach(fn => fn({ target: input }));
+  }
+
+  // Above the old 100 cap
+  SlotMachine.setBet(100);
+  eq('Bet of 100 works', SlotMachine.currentBet, 100);
+  SlotMachine.setBet(500);
+  eq('Bet above 100 works', SlotMachine.currentBet, 500);
+  Economy.addBalance(5000);
+  SlotMachine.setBet(5000);
+  eq('Very large bet works when affordable', SlotMachine.currentBet, 5000);
+  eq('Large bet display is synchronized', document.getElementById('bet-amount').textContent, 5000);
+  eq('Large bet input is synchronized', document.getElementById('bet-input').value, '5000');
+
+  // Bet equal to balance and above balance
+  Economy.balance = 777;
+  SlotMachine.setBet(777);
+  eq('Bet equal to balance works', SlotMachine.currentBet, 777);
+  SlotMachine.setBet(778);
+  eq('Bet above balance is clamped to balance', SlotMachine.currentBet, 777);
+  eq('Spin deduction accepts a bet equal to balance', Economy.beginSpin(777), true);
+  eq('Balance is zero after betting everything', Economy.getBalance(), 0);
+  Economy.refundSpin();
+  eq('Refund restores balance', Economy.getBalance(), 777);
+
+  // Direct input validation
+  Economy.balance = 1000;
+  commitBetInput('500');
+  eq('Input accepts 500', SlotMachine.currentBet, 500);
+  commitBetInput('100');
+  eq('Input accepts 100', SlotMachine.currentBet, 100);
+
+  const invalid = ['', '0', '-5', '12.5', 'abc', 'Infinity', '1001'];
+  invalid.forEach(raw => {
+    const before = SlotMachine.currentBet;
+    commitBetInput(raw);
+    eq('Invalid bet rejected: ' + JSON.stringify(raw), SlotMachine.currentBet, before);
+    eq('Input reverted after invalid: ' + JSON.stringify(raw), document.getElementById('bet-input').value, String(before));
+  });
+
+  // Deduction and winnings remain accurate for a large bet
+  Economy.reset();
+  SlotMachine.setBet(250);
+  const before = Economy.getBalance();
+  eq('Large bet deduction succeeds', Economy.beginSpin(SlotMachine.currentBet), true);
+  eq('Large bet is the amount deducted', before - Economy.getBalance(), 250);
+  Economy.completeSpin({ isWin: true, payout: 500, multiplier: 2 });
+  eq('Large bet winnings credited accurately', Economy.getBalance(), before - 250 + 500);
+
+  Economy.reset();
 }
 
 function testIncrementPersistence() {
@@ -1426,6 +1487,7 @@ try {
   testBettingControls();
   testBettingLocking();
   testBetDeductionAndFunds();
+  testUnlimitedBet();
   testIncrementPersistence();
   testAudioCore();
   testAudioGameEvents();

@@ -216,7 +216,7 @@ function initSlotMachine() {
   
   // Wire bet controls (single handler per control). Wrap in an arrow so the
   // handler runs on click, not at wiring time (the control id is captured).
-  ['bet-up', 'bet-down', 'bet-min', 'bet-max'].forEach(id => {
+  ['bet-up', 'bet-down', 'bet-min'].forEach(id => {
     const btn = document.getElementById(id);
     if (btn) {
       btn.addEventListener('click', () => {
@@ -356,7 +356,7 @@ function handleStopClick() {
  * BetControls — owns the configurable +/- increment and bet-boundary UI.
  * The increment is stored in Progression.state so it uses the existing
  * LocalStorage save system; no separate persistence is created here.
- * Actual bet limits always come from Economy (MIN_BET / MAX_BET).
+ * Actual bet limits always come from Economy (minimum bet and available balance).
  */
 const BetControls = {
   DEFAULT_INCREMENT: 10,
@@ -408,7 +408,7 @@ const BetControls = {
   /** Refresh bet display, boundary disabled states and increment indicator. */
   updateUI() {
     const min = window.Economy ? window.Economy.MIN_BET : 10;
-    const max = window.Economy ? window.Economy.MAX_BET : 100;
+    const balance = window.Economy ? window.Economy.getBalance() : Infinity;
     const bet = SlotMachine.currentBet;
     const locked = this.isLocked();
 
@@ -417,9 +417,8 @@ const BetControls = {
       if (btn) btn.disabled = Boolean(disabled);
     };
     setDisabled('bet-min', locked || bet <= min);
-    setDisabled('bet-max', locked || bet >= max);
     setDisabled('bet-down', locked || bet <= min);
-    setDisabled('bet-up', locked || bet >= max);
+    setDisabled('bet-up', locked || bet >= balance);
 
     const amount = document.getElementById('bet-amount');
     if (amount) amount.textContent = bet;
@@ -464,6 +463,44 @@ const BetControls = {
         if (e.key === 'Enter') { e.preventDefault(); commit(); }
       });
     }
+
+    // Direct bet entry: any positive whole number up to the current balance.
+    const betInput = document.getElementById('bet-input');
+    if (betInput) {
+      const commitBet = () => {
+        const raw = betInput.value;
+        const numeric = Number(raw);
+        const min = window.Economy ? window.Economy.MIN_BET : 10;
+        let message = '';
+
+        if (raw === '' || raw === null) {
+          message = 'Enter a bet amount.';
+        } else if (!Number.isFinite(numeric) || !Number.isInteger(numeric)) {
+          message = 'Bet must be a positive whole number.';
+        } else if (numeric < min) {
+          message = `Minimum bet is ${min} coins.`;
+        } else if (window.Economy && !window.Economy.canAfford(numeric)) {
+          message = 'Not enough coins for that bet.';
+        }
+
+        if (message) {
+          betInput.classList.add('invalid');
+          betInput.value = String(SlotMachine.currentBet); // stay in sync
+          showToast(message, 2200);
+          return;
+        }
+
+        betInput.classList.remove('invalid');
+        SlotMachine.setBet(numeric);
+        this.updateUI();
+      };
+
+      betInput.addEventListener('change', commitBet);
+      betInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); commitBet(); }
+      });
+      betInput.value = String(SlotMachine.currentBet);
+    }
   }
 };
 
@@ -473,33 +510,25 @@ function handleBetControlClick(controlId) {
   }
 
   const min = window.Economy ? window.Economy.MIN_BET : 10;
-  const max = window.Economy ? window.Economy.MAX_BET : 100;
   const currentBet = SlotMachine.currentBet;
   const increment = BetControls.getIncrement();
   let newBet;
 
   switch (controlId) {
     case 'bet-up':
-      newBet = Math.min(max, currentBet + increment);
+      newBet = currentBet + increment;
       break;
     case 'bet-down':
       newBet = Math.max(min, currentBet - increment);
       break;
     case 'bet-min':
-      newBet = min; // MIN/MAX ignore the increment and use real limits
-      break;
-    case 'bet-max':
-      newBet = max;
+      newBet = min; // MIN ignores the increment and uses the real limit
       break;
     default:
       return;
   }
 
-  if (window.Economy) {
-    newBet = window.Economy.clampBet(newBet);
-  }
-  newBet = Math.max(min, Math.min(max, Math.floor(newBet)));
-
+  // setBet applies the minimum and balance limits, keeping display in sync.
   SlotMachine.setBet(newBet);
   BetControls.updateUI();
 }

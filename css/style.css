@@ -755,6 +755,40 @@ html, body {
 .bet-group { grid-area: bet; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .bet-controls { justify-content: center; gap: 8px; }
 
+.bet-input-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.bet-input-row label {
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.bet-input {
+  width: 90px;
+  padding: 5px 8px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.bet-input:focus { outline: none; border-color: var(--gold); }
+.bet-input.invalid { border-color: var(--red); color: var(--red); }
+.bet-input::-webkit-outer-spin-button,
+.bet-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.bet-input { -moz-appearance: textfield; appearance: textfield; }
+
 .bet-display, .auto-display {
   display: flex;
   flex-direction: column;
