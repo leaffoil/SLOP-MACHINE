@@ -739,16 +739,26 @@ if (typeof window !== 'undefined') {
   }
 
   // Panel open/close
+  let panelIsOpen = false;
+
   if (panelClose) {
     panelClose.addEventListener('click', () => {
-      if (panel) panel.classList.remove('active');
+      panelIsOpen = false;
+      if (panel) {
+        panel.classList.add('collapsed');
+        panel.classList.remove('active');
+      }
     });
   }
 
   // Close on escape key
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && panel) {
-      panel.classList.remove('active');
+      panelIsOpen = false;
+      if (panel) {
+        panel.classList.add('collapsed');
+        panel.classList.remove('active');
+      }
     }
   });
 })();
