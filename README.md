@@ -61,17 +61,6 @@ Wild symbols can substitute for regular symbols to complete a matching combinati
 | Three Seven-type | 50× | 0.0117% | 1 in 8,547 |
 | Three Wilds (Jackpot) | 500× | 0.0008% | 1 in 125,000 |
 
-### Overall Statistics
-
-| Metric | Value |
-|---|---:|
-| Any Winning Combination | 6.6928% |
-| Ordinary Win Probability | 6.6920% |
-| Jackpot Probability | 0.0008% |
-| Loss Probability | 93.3072% |
-| Overall Win Odds | 1 in 14.94 |
-| Jackpot Odds | 1 in 125,000 |
-
 ### RTP and House Edge
 
 RTP (Return to Player) represents the theoretical percentage of wagered coins returned through slot payouts over a very large number of spins.
