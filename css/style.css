@@ -1713,3 +1713,35 @@ html, body {
   border-color: var(--text-muted);
   color: var(--text-primary);
 }
+
+.testing-panel-reopen {
+  display: none;
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 9998;
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+}
+
+.testing-panel-reopen:hover {
+  background: var(--bg-card-alt);
+  border-color: var(--text-muted);
+}
+
+.testing-panel-validation {
+  display: block;
+  min-height: 0;
+  margin-top: 4px;
+  color: var(--red);
+  font-size: 0.65rem;
+  line-height: 1.2;
+}

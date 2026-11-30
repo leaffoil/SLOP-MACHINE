@@ -664,7 +664,7 @@ if (typeof window !== 'undefined') {
   const moneyInput = document.getElementById('money-input');
   const addMoneyBtn = document.getElementById('add-money-btn');
   const resetTestingBtn = document.getElementById('reset-testing-btn');
-  const quickAddButtons = document.querySelectorAll('.testing-panel-btn[data-amount]');
+  const reopenBtn = document.getElementById('testing-panel-reopen');
 
   // Luck slider controls
   if (luckSlider) {
@@ -697,34 +697,44 @@ if (typeof window !== 'undefined') {
   }
 
   // Add Money controls
-  function validateAndAddMoney(amount) {
-    if (!amount || amount <= 0) return false;
-    const num = Number(amount);
-    if (!Number.isInteger(num) || num <= 0) return false;
-    Economy.addBalance(num);
-    Economy.updateBalanceDisplay();
-    return true;
+  const moneyValidation = document.getElementById('money-validation');
+  let addMoneyBusy = false; // guard against duplicate additions from a single click
+
+  function showMoneyValidation(msg) {
+    if (moneyValidation) moneyValidation.textContent = msg;
+    if (moneyInput) moneyInput.style.borderColor = msg ? 'var(--red)' : '';
   }
 
-  // Quick add button handlers
-  if (quickAddButtons) {
-    quickAddButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const amount = btn.dataset.amount;
-        if (moneyInput) moneyInput.value = amount;
-        addMoneyBtn.click();
-      });
-    });
+  function addMoney() {
+    if (addMoneyBusy) return;
+    const raw = moneyInput ? moneyInput.value : '';
+
+    // Validate: only positive whole numbers accepted
+    const num = Number(raw);
+    if (raw === '' || raw === null || !Number.isFinite(num) ||
+        !Number.isInteger(num) || num <= 0) {
+      showMoneyValidation(raw === '' ? 'Enter an amount greater than 0.' : 'Enter a positive whole number.');
+      return;
+    }
+
+    addMoneyBusy = true;
+    try {
+      // Reuse the existing economy balance function; it updates the display itself.
+      Economy.addBalance(num);
+      showMoneyValidation('');
+      if (moneyInput) moneyInput.value = '';
+      playUiClick();
+    } finally {
+      addMoneyBusy = false;
+    }
   }
 
   // Add Money button
   if (addMoneyBtn) {
-    addMoneyBtn.addEventListener('click', () => {
-      const amount = moneyInput ? moneyInput.value : '';
-      if (validateAndAddMoney(amount)) {
-        playUiClick();
-        if (moneyInput) moneyInput.value = '';
-      }
+    addMoneyBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      addMoney();
     });
   }
 
@@ -734,31 +744,46 @@ if (typeof window !== 'undefined') {
       setLuck(50);
       updateLuckDisplay(50);
       if (moneyInput) moneyInput.value = '';
+      showMoneyValidation('');
       playUiClick();
     });
   }
 
-  // Panel open/close
-  let panelIsOpen = false;
+  // Panel open/close - the `collapsed` class is the single source of truth
+  function isPanelOpen() {
+    return panel ? !panel.classList.contains('collapsed') : false;
+  }
+
+  function setPanelOpen(open) {
+    if (!panel) return;
+    if (open) {
+      panel.classList.remove('collapsed');
+      if (reopenBtn) reopenBtn.style.display = 'none';
+    } else {
+      panel.classList.add('collapsed');
+      if (reopenBtn) reopenBtn.style.display = 'block';
+    }
+  }
 
   if (panelClose) {
-    panelClose.addEventListener('click', () => {
-      panelIsOpen = false;
-      if (panel) {
-        panel.classList.add('collapsed');
-        panel.classList.remove('active');
-      }
+    panelClose.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPanelOpen(false);
     });
   }
 
   // Close on escape key
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && panel) {
-      panelIsOpen = false;
-      if (panel) {
-        panel.classList.add('collapsed');
-        panel.classList.remove('active');
-      }
+    if (e.key === 'Escape' && isPanelOpen()) {
+      setPanelOpen(false);
     }
   });
+
+  // Reopen button - lives outside the panel so it survives the collapsed state
+  if (reopenBtn) {
+    reopenBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPanelOpen(true);
+    });
+  }
 })();

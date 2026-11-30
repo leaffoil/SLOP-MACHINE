@@ -478,15 +478,9 @@
       <div class="testing-panel-section">
         <h4>Add Money</h4>
         <div class="testing-panel-form-group">
-          <label for="money-input">Amount</label>
+          <label for="money-input">Amount to add</label>
           <input type="number" class="testing-panel-input" id="money-input" min="1" step="1" value="" aria-label="Add money amount">
-        </div>
-        <div class="testing-panel-form-group">
-          <button class="testing-panel-btn testing-panel-btn-small" data-amount="100">+100</button>
-          <button class="testing-panel-btn testing-panel-btn-small" data-amount="500">+500</button>
-          <button class="testing-panel-btn testing-panel-btn-small" data-amount="1000">+1k</button>
-          <button class="testing-panel-btn testing-panel-btn-small" data-amount="5000">+5k</button>
-          <button class="testing-panel-btn testing-panel-btn-small" data-amount="10000">+10k</button>
+          <span class="testing-panel-validation" id="money-validation" aria-live="polite"></span>
         </div>
         <button class="testing-panel-btn testing-panel-btn-primary" id="add-money-btn">Add Money</button>
       </div>
@@ -495,6 +489,8 @@
       <button class="testing-panel-reset" id="reset-testing-btn">Reset Testing Settings</button>
     </div>
   </div>
+  <!-- Reopen button: separate from panel so it stays visible when the panel is collapsed -->
+  <button class="testing-panel-reopen" id="testing-panel-reopen" style="display:none;">Testing Tools</button>
 
   <div class="modal-overlay" id="modal-overlay">
     <div class="modal" id="modal">
