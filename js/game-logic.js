@@ -280,71 +280,12 @@ const SymbolRenderer = {
 };
 
 // ============================================================
-// LUCK MECHANIC (probability modifier on top of the original odds)
+// TARGETED LUCKY SPIN (testing-only, one-shot forced outcome)
 // ============================================================
-
-/**
- * Luck value ranging from 0 to 1000 (percent).
- * 0    = original game behavior. The original weighted-selection path is used
- *        verbatim: identical weights, probabilities, RTP and payouts.
- * 1000 = maximum increased luck. High-value symbols and Wilds become more
- *        likely, so winning combinations occur much more often. Wins are
- *        NEVER guaranteed and the payout table is never modified.
- */
-let luck = 0;
-
-/** Strength of the multiplier-based symbol boost at 100% luck. */
-const LUCK_VALUE_BOOST = 2;
-/** Strength of the Wild boost at 100% luck (Wilds enable substitution wins). */
-const LUCK_WILD_BOOST = 5;
-
-/** Current luck value (0-1000). */
-function getLuck() {
-  return luck;
-}
-
-/** Set luck (clamped to an integer 0-1000). */
-function setLuck(value) {
-  const n = Math.round(Number(value));
-  luck = Number.isFinite(n) ? Math.max(0, Math.min(1000, n)) : 0;
-  if (typeof window !== 'undefined' && window.updateLuckIndicator) {
-    window.updateLuckIndicator(luck);
-  }
-}
-
-/** Luck as a smooth modifier strength (0 at original odds, 10 at maximum). */
-function getLuckShift() {
-  return luck / 100;
-}
 
 function isWildSymbol(symbol) {
   return Boolean(symbol && String(symbol.id).toLowerCase() === 'wild');
 }
-
-/**
- * Favorability of a symbol, derived from its payout multiplier (0..1).
- * Derived from the symbol definition so every machine theme works, and so
- * the payout table stays completely separate from the luck modifier.
- */
-function getSymbolFavorability(symbol) {
-  const multiplier = Number(symbol && symbol.multiplier) || 0;
-  return multiplier / 50; // 50 is the top non-wild multiplier on every machine
-}
-
-/**
- * Effective weight of a symbol at the given luck strength (0..1).
- * At t = 0 every factor is exactly 1, so the original weights are preserved.
- */
-function getLuckAdjustedWeight(symbol, t) {
-  const favorability = getSymbolFavorability(symbol);
-  const wildBoost = isWildSymbol(symbol) ? LUCK_WILD_BOOST : 0;
-  const factor = 1 + t * (LUCK_VALUE_BOOST * favorability + wildBoost);
-  return symbol.weight * factor;
-}
-
-// ============================================================
-// TARGETED LUCKY SPIN (testing-only, one-shot forced outcome)
-// ============================================================
 
 /** Symbol id forced on the next spin, or null when inactive. */
 let luckySpinTarget = null;
@@ -362,7 +303,7 @@ function getLuckySpinTarget() {
 
 /**
  * Select the symbol to win on the next spin. Accepts only the classic symbol
- * ids offered by the testing panel. Luck settings are left untouched.
+ * ids offered by the testing panel.
  */
 function setLuckySpinTarget(symbolId) {
   const id = String(symbolId || '').toLowerCase();
@@ -377,7 +318,7 @@ function setLuckySpinTarget(symbolId) {
   return luckySpinTarget;
 }
 
-/** Clear the Lucky Spin selection without affecting luck. */
+/** Clear the Lucky Spin selection. */
 function clearLuckySpinTarget() {
   luckySpinTarget = null;
   notifyLuckySpinUI();
@@ -414,35 +355,15 @@ function resolveLuckySpinTarget(targetId) {
 const OutcomeGenerator = {
   /**
    * Pick a random symbol based on weighted probabilities from the active machine.
-   * At 0% luck this is the ORIGINAL algorithm verbatim. Above 0% luck the
-   * original weights are nudged in favor of valuable symbols and Wilds, then
-   * the exact same weighted-random draw is performed.
+   * This is the original weighted-selection algorithm: symbol weights and
+   * Math.random() are the only inputs, so the odds are never modified.
    */
   pickSymbol() {
     const symbolList = getSymbolList();
     const totalWeight = getTotalWeight();
-
-    // Original path — no luck arithmetic at all, so 0% is bit-for-bit the
-    // original probability distribution.
-    if (luck <= 0) {
-      let random = Math.random() * totalWeight;
-      for (const symbol of symbolList) {
-        random -= symbol.weight;
-        if (random <= 0) return symbol.id;
-      }
-      return symbolList[0].id; // fallback
-    }
-
-    // Luck modifier: smooth, continuous from the original weights.
-    const t = getLuckShift();
-    let totalAdjustedWeight = 0;
+    let random = Math.random() * totalWeight;
     for (const symbol of symbolList) {
-      totalAdjustedWeight += getLuckAdjustedWeight(symbol, t);
-    }
-
-    let random = Math.random() * totalAdjustedWeight;
-    for (const symbol of symbolList) {
-      random -= getLuckAdjustedWeight(symbol, t);
+      random -= symbol.weight;
       if (random <= 0) return symbol.id;
     }
     return symbolList[0].id; // fallback
@@ -458,7 +379,7 @@ const OutcomeGenerator = {
    * Generate a complete 3x3 grid outcome (3 reels × 3 visible symbols).
    * A selected Lucky Spin target takes priority for this spin and reuses the
    * existing deterministic test-outcome generator; otherwise the original
-   * generation process runs, with luck only influencing the weighted picks.
+   * random generation process runs unchanged.
    */
   generateOutcome() {
     const target = getLuckySpinTarget();
@@ -1069,7 +990,7 @@ const SlotMachine = {
     // Clear previous result display
     this.clearResultDisplay();
     
-    // Generate outcome BEFORE animation (determinism); luck is read internally
+    // Generate outcome BEFORE animation (determinism)
     const outcome = OutcomeGenerator.generateOutcome();
     this.lastOutcome = outcome;
     
@@ -1461,10 +1382,6 @@ window.PayoutCalculator = PayoutCalculator;
 window.ReelAnimator = ReelAnimator;
 window.SymbolRenderer = SymbolRenderer;
 window.TestRunner = TestRunner;
-window.getLuck = getLuck;
-window.setLuck = setLuck;
-window.getLuckShift = getLuckShift;
-window.getSymbolFavorability = getSymbolFavorability;
 window.getLuckySpinTarget = getLuckySpinTarget;
 window.setLuckySpinTarget = setLuckySpinTarget;
 window.clearLuckySpinTarget = clearLuckySpinTarget;

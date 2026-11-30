@@ -679,18 +679,12 @@ if (document.readyState === 'loading') {
 // Expose for tests / other modules (same pattern as game-logic.js exports)
 if (typeof window !== 'undefined') {
   window.BetControls = BetControls;
-  window.setLuck = typeof setLuck !== 'undefined' ? setLuck : undefined;
-  window.getLuck = typeof getLuck !== 'undefined' ? getLuck : undefined;
 }
 
 /* Testing / Debug Panel Controls */
 (function() {
   const panel = document.getElementById('testing-panel');
   const panelClose = document.getElementById('testing-panel-close');
-  const luckSlider = document.getElementById('luck-slider');
-  const luckValueDisplay = document.getElementById('luck-value-display');
-  const luckStatus = document.getElementById('luck-status');
-  const luckActiveIndicator = document.getElementById('luck-active-indicator');
   const luckyGrid = document.getElementById('lucky-spin-grid');
   const luckyTargetDisplay = document.getElementById('lucky-spin-target');
   const luckyClearBtn = document.getElementById('lucky-spin-clear');
@@ -698,47 +692,6 @@ if (typeof window !== 'undefined') {
   const addMoneyBtn = document.getElementById('add-money-btn');
   const resetTestingBtn = document.getElementById('reset-testing-btn');
   const reopenBtn = document.getElementById('testing-panel-reopen');
-
-  // Show/hide the "modification active" indicator.
-  // Called by setLuck() in game-logic.js whenever luck changes.
-  window.updateLuckIndicator = function(value) {
-    if (luckActiveIndicator) {
-      luckActiveIndicator.style.display = value > 0 ? 'block' : 'none';
-    }
-  };
-
-  // Luck slider controls
-  if (luckSlider) {
-    const initialLuck = Number(luckSlider.value);
-    setLuck(initialLuck);
-    updateLuckDisplay(initialLuck);
-
-    luckSlider.addEventListener('input', (e) => {
-      const value = Number(e.target.value);
-      setLuck(value);
-      updateLuckDisplay(value);
-    });
-  }
-
-  // Luck display update
-  function describeLuck(value) {
-    if (value <= 0) return 'Original Odds';
-    if (value >= 1000) return 'Maximum Luck';
-    if (value >= 750) return 'Very High Luck';
-    if (value >= 500) return 'High Luck';
-    if (value >= 250) return 'Significantly Increased Luck';
-    return 'Increased Luck';
-  }
-
-  function updateLuckDisplay(value) {
-    if (luckValueDisplay) {
-      luckValueDisplay.textContent = `${value}%`;
-    }
-    if (luckStatus) {
-      luckStatus.textContent = describeLuck(value);
-    }
-    window.updateLuckIndicator(value);
-  }
 
   // ---- Targeted Lucky Spin ----
   // Build the selector from the classic symbol definitions so every icon is
@@ -856,9 +809,6 @@ if (typeof window !== 'undefined') {
   // Reset Testing Settings
   if (resetTestingBtn) {
     resetTestingBtn.addEventListener('click', () => {
-      setLuck(0);
-      if (luckSlider) luckSlider.value = '0';
-      updateLuckDisplay(0);
       if (typeof window.clearLuckySpinTarget === 'function') window.clearLuckySpinTarget();
       if (moneyInput) moneyInput.value = '';
       showMoneyValidation('');
