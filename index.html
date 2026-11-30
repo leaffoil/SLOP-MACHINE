@@ -454,6 +454,48 @@
 
   <div class="toast" id="toast"></div>
 
+  <!-- Testing / Debug Panel (collapsible, visible only in testing) -->
+  <div class="testing-panel" id="testing-panel">
+    <div class="testing-panel-header">
+      <span class="testing-panel-title">TESTING / DEBUG</span>
+      <button class="testing-panel-close" id="testing-panel-close" aria-label="Close testing panel">✕</button>
+    </div>
+    <div class="testing-panel-content">
+      <div class="testing-panel-section">
+        <h4>Luck</h4>
+        <div class="testing-panel-form-group">
+          <label for="luck-slider">Luck Slider</label>
+          <input type="range" class="testing-panel-slider" id="luck-slider" min="0" max="100" value="50" aria-label="Luck slider">
+          <div class="testing-panel-value-display">
+            <span class="testing-panel-luck-value" id="luck-value-display">50%</span>
+            <span class="testing-panel-luck-status" id="luck-status">Normal odds</span>
+          </div>
+        </div>
+        <div class="testing-panel-form-group" id="luck-active-indicator" style="display:none;">
+          <span class="testing-panel-luck-active">Non-default luck active</span>
+        </div>
+      </div>
+      <div class="testing-panel-section">
+        <h4>Add Money</h4>
+        <div class="testing-panel-form-group">
+          <label for="money-input">Amount</label>
+          <input type="number" class="testing-panel-input" id="money-input" min="1" step="1" value="" aria-label="Add money amount">
+        </div>
+        <div class="testing-panel-form-group">
+          <button class="testing-panel-btn testing-panel-btn-small" data-amount="100">+100</button>
+          <button class="testing-panel-btn testing-panel-btn-small" data-amount="500">+500</button>
+          <button class="testing-panel-btn testing-panel-btn-small" data-amount="1000">+1k</button>
+          <button class="testing-panel-btn testing-panel-btn-small" data-amount="5000">+5k</button>
+          <button class="testing-panel-btn testing-panel-btn-small" data-amount="10000">+10k</button>
+        </div>
+        <button class="testing-panel-btn testing-panel-btn-primary" id="add-money-btn">Add Money</button>
+      </div>
+    </div>
+    <div class="testing-panel-footer">
+      <button class="testing-panel-reset" id="reset-testing-btn">Reset Testing Settings</button>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="modal-overlay">
     <div class="modal" id="modal">
       <div class="modal-title" id="modal-title">Confirm</div>

@@ -280,19 +280,123 @@ const SymbolRenderer = {
 };
 
 // ============================================================
+// LUCK MECHANIC
+// ============================================================
+
+/**
+ * Luck value ranging from 0 to 100.
+ * 50 = normal game behavior (baseline).
+ * 0 = lowest luck (unfavorable outcomes less probable).
+ * 100 = maximum luck (favorable outcomes more probable).
+ * Does not guarantee wins; only adjusts symbol probability weights.
+ */
+let luck = 50;
+
+/**
+ * Get current luck value.
+ */
+function getLuck() {
+  return luck;
+}
+
+/**
+ * Set luck value (clamped to 0-100).
+ * Triggers re-evaluation of symbol probabilities on next spin.
+ * @param {number} value - 0 to 100
+ */
+function setLuck(value) {
+  const n = Math.round(Number(value));
+  luck = Math.max(0, Math.min(100, n));
+  // Update UI indicator if available
+  if (typeof window !== 'undefined' && window.updateLuckIndicator) {
+    window.updateLuckIndicator(luck);
+  }
+}
+
+/**
+ * Get favorability score for a symbol (0=least favorable, 1=most favorable).
+ * Used by the luck adjustment formula.
+ */
+function getSymbolFavorability(symbolId) {
+  const favorability = {
+    cherry: 0.0,
+    lemon: 0.2,
+    watermelon: 0.4,
+    diamond: 0.7,
+    star: 0.9,
+    seven: 1.0
+  };
+  return favorability[symbolId.toLowerCase()] || 0.5;
+}
+
+/**
+ * Compute luck adjustment shift based on current luck value.
+ * Range: -0.2 (at 0% luck) to +0.2 (at 100% luck).
+ * At 50% luck, shift is 0 (baseline weights preserved).
+ * @returns {number} shift factor in range [-0.2, 0.2]
+ */
+function getLuckShift() {
+  return (luck - 50) / 50 * 0.4;
+}
+
+/**
+ * Pick a random symbol based on weighted probabilities,
+ * adjusted by the current luck value.
+ * Higher luck increases probability of favorable (high-value) symbols.
+ * Lower luck increases probability of less favorable (low-value) symbols.
+ * At 50% luck, behavior is identical to the original pickSymbol().
+ * @param {number} [luckValue] - optional override (0-100)
+ */
+function pickSymbolWithLuck(luckValue) {
+  const luckToUse = luckValue !== undefined ? luckValue : getLuck();
+  const symbolList = getSymbolList();
+  // Compute total adjusted weight
+  let totalAdjustedWeight = 0;
+  for (const symbol of symbolList) {
+    const shift = (luckToUse - 50) / 50 * 0.4;
+    const f = getSymbolFavorability(symbol.id);
+    const adjustedWeight = symbol.weight * (1 + shift * (2 * f - 1));
+    totalAdjustedWeight += adjustedWeight;
+  }
+
+  let random = Math.random() * totalAdjustedWeight;
+  for (const symbol of symbolList) {
+    const shift = (luckToUse - 50) / 50 * 0.4;
+    const f = getSymbolFavorability(symbol.id);
+    const adjustedWeight = symbol.weight * (1 + shift * (2 * f - 1));
+    random -= adjustedWeight;
+    if (random <= 0) return symbol.id;
+  }
+  return symbolList[0].id; // fallback
+}
+
+// ============================================================
 // OUTCOME GENERATOR
 // ============================================================
 
 const OutcomeGenerator = {
   /**
    * Pick a random symbol based on weighted probabilities from active machine
+   * @param {number} [luckValue] - optional luck override (0-100). If not provided, uses current SlotMachine luck.
    */
-  pickSymbol() {
+  pickSymbol(luckValue) {
+    const luckToUse = luckValue !== undefined ? luckValue : getLuck();
     const symbolList = getSymbolList();
-    const totalWeight = getTotalWeight();
-    let random = Math.random() * totalWeight;
+    // Compute total adjusted weight
+    let totalAdjustedWeight = 0;
     for (const symbol of symbolList) {
-      random -= symbol.weight;
+      const shift = (luckToUse - 50) / 50 * 0.4;
+      const f = getSymbolFavorability(symbol.id);
+      const adjustedWeight = symbol.weight * (1 + shift * (2 * f - 1));
+      totalAdjustedWeight += adjustedWeight;
+    }
+
+    let random = Math.random() * totalAdjustedWeight;
+    for (const symbol of symbolList) {
+      const shift = (luckToUse - 50) / 50 * 0.4;
+      const f = getSymbolFavorability(symbol.id);
+      const adjustedWeight = symbol.weight * (1 + shift * (2 * f - 1));
+      random -= adjustedWeight;
       if (random <= 0) return symbol.id;
     }
     return symbolList[0].id; // fallback
@@ -300,15 +404,15 @@ const OutcomeGenerator = {
   
   /**
    * Generate a complete 3x3 grid outcome (3 reels × 3 visible symbols)
-   * Returns array of 3 reels, each with 3 symbol IDs [top, middle, bottom]
+   * @param {number} [luckValue] - optional luck override (0-100)
    */
-  generateOutcome() {
+  generateOutcome(luckValue) {
     const reels = [];
     for (let reel = 0; reel < 3; reel++) {
       const reelSymbols = [
-        this.pickSymbol(), // top
-        this.pickSymbol(), // middle (payline)
-        this.pickSymbol()  // bottom
+        this.pickSymbol(luckValue), // top
+        this.pickSymbol(luckValue), // middle (payline)
+        this.pickSymbol(luckValue)  // bottom
       ];
       reels.push(reelSymbols);
     }
@@ -901,8 +1005,8 @@ const SlotMachine = {
     // Clear previous result display
     this.clearResultDisplay();
     
-    // Generate outcome BEFORE animation (determinism)
-    const outcome = OutcomeGenerator.generateOutcome();
+    // Generate outcome BEFORE animation (determinism), using current luck value
+    const outcome = OutcomeGenerator.generateOutcome(window.getLuck);
     this.lastOutcome = outcome;
     
     // Calculate payout immediately (don't display yet)
@@ -1258,7 +1362,7 @@ const TestRunner = {
    */
   testOutcomeGeneration() {
     console.log('\n=== Testing Outcome Generation ===');
-    const outcome = OutcomeGenerator.generateOutcome();
+    const outcome = OutcomeGenerator.generateOutcome(window.getLuck);
     console.log('Generated outcome:', outcome);
     console.log('Structure:', outcome.map(r => r.join(', ')).join(' | '));
     return outcome;

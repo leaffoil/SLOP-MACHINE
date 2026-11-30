@@ -650,4 +650,105 @@ if (document.readyState === 'loading') {
 // Expose for tests / other modules (same pattern as game-logic.js exports)
 if (typeof window !== 'undefined') {
   window.BetControls = BetControls;
+  window.setLuck = typeof setLuck !== 'undefined' ? setLuck : undefined;
+  window.getLuck = typeof getLuck !== 'undefined' ? getLuck : undefined;
 }
+
+/* Testing / Debug Panel Controls */
+(function() {
+  const panel = document.getElementById('testing-panel');
+  const panelClose = document.getElementById('testing-panel-close');
+  const luckSlider = document.getElementById('luck-slider');
+  const luckValueDisplay = document.getElementById('luck-value-display');
+  const luckStatus = document.getElementById('luck-status');
+  const moneyInput = document.getElementById('money-input');
+  const addMoneyBtn = document.getElementById('add-money-btn');
+  const resetTestingBtn = document.getElementById('reset-testing-btn');
+  const quickAddButtons = document.querySelectorAll('.testing-panel-btn[data-amount]');
+
+  // Luck slider controls
+  if (luckSlider) {
+    const initialLuck = Number(luckSlider.value);
+    setLuck(initialLuck);
+    updateLuckDisplay(initialLuck);
+
+    luckSlider.addEventListener('input', (e) => {
+      const value = Number(e.target.value);
+      setLuck(value);
+      updateLuckDisplay(value);
+    });
+  }
+
+  // Luck display update
+  function updateLuckDisplay(value) {
+    if (luckValueDisplay) {
+      luckValueDisplay.textContent = `${value}%`;
+    }
+    if (luckStatus) {
+      if (value === 50) {
+        luckStatus.textContent = 'Normal odds';
+      } else {
+        luckStatus.textContent = 'Modified odds';
+      }
+    }
+    if (typeof window !== 'undefined' && window.updateLuckIndicator) {
+      window.updateLuckIndicator(value);
+    }
+  }
+
+  // Add Money controls
+  function validateAndAddMoney(amount) {
+    if (!amount || amount <= 0) return false;
+    const num = Number(amount);
+    if (!Number.isInteger(num) || num <= 0) return false;
+    Economy.addBalance(num);
+    Economy.updateBalanceDisplay();
+    return true;
+  }
+
+  // Quick add button handlers
+  if (quickAddButtons) {
+    quickAddButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const amount = btn.dataset.amount;
+        if (moneyInput) moneyInput.value = amount;
+        addMoneyBtn.click();
+      });
+    });
+  }
+
+  // Add Money button
+  if (addMoneyBtn) {
+    addMoneyBtn.addEventListener('click', () => {
+      const amount = moneyInput ? moneyInput.value : '';
+      if (validateAndAddMoney(amount)) {
+        playUiClick();
+        if (moneyInput) moneyInput.value = '';
+      }
+    });
+  }
+
+  // Reset Testing Settings
+  if (resetTestingBtn) {
+    resetTestingBtn.addEventListener('click', () => {
+      setLuck(50);
+      updateLuckDisplay(50);
+      if (moneyInput) moneyInput.value = '';
+      playUiClick();
+    });
+  }
+
+  // Panel open/close
+  if (panelClose) {
+    panelClose.addEventListener('click', () => {
+      if (panel) panel.classList.remove('active');
+    });
+  }
+
+  // Close on escape key
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && panel) {
+      panel.classList.remove('active');
+    }
+  });
+})();
