@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Neon Arcade Slots">
+  <defs>
+    <linearGradient id="na-frame" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#22E6E6"/>
+      <stop offset="0.5" stop-color="#8A5CFF"/>
+      <stop offset="1" stop-color="#FF2FD0"/>
+    </linearGradient>
+    <linearGradient id="na-reel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7CF9FF"/>
+      <stop offset="1" stop-color="#1FDCDC"/>
+    </linearGradient>
+  </defs>
+
+  <!-- deep-black plate; corners stay transparent -->
+  <rect width="64" height="64" rx="14" fill="#05040B"/>
+
+  <!-- neon cabinet frame -->
+  <rect x="4" y="4" width="56" height="56" rx="12" fill="none" stroke="url(#na-frame)" stroke-width="3"/>
+
+  <!-- three reel windows -->
+  <g fill="#100A1C" stroke="#8A5CFF" stroke-width="1.5">
+    <rect x="10" y="13" width="13" height="38" rx="3"/>
+    <rect x="25.5" y="13" width="13" height="38" rx="3"/>
+    <rect x="41" y="13" width="13" height="38" rx="3"/>
+  </g>
+
+  <!-- matching seven symbols: bold geometry reads down to 16px -->
+  <g fill="url(#na-reel)">
+    <path d="M2 7H11V31H8V11H2Z" transform="translate(10 13)"/>
+    <path d="M2 7H11V31H8V11H2Z" transform="translate(25.5 13)"/>
+    <path d="M2 7H11V31H8V11H2Z" transform="translate(41 13)"/>
+  </g>
+</svg>
